@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helpers
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // Admin check - either check a specific email or lookup an admins collection
+    // For this app, we'll allow any verified user to manage their own data, 
+    // or we can have a shared admin pool. Let's start with private data per user.
+    function isOwner(data) { return isSignedIn() && data.createdBy == request.auth.uid; }
+
+    // --- Settings ---
+    match /settings/{settingId} {
+      allow read: if isSignedIn();
+      allow write: if isVerified() && settingId == 'global' && isValidSetting(incoming());
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll(['basicPackagePrice', 'standardPackagePrice', 'premiumPackagePrice'])
+        && data.basicPackagePrice is number && data.basicPackagePrice >= 0
+        && data.standardPackagePrice is number && data.standardPackagePrice >= 0
+        && data.premiumPackagePrice is number && data.premiumPackagePrice >= 0
+        && (data.basicPackageName is string || !('basicPackageName' in data))
+        && (data.standardPackageName is string || !('standardPackageName' in data))
+        && (data.premiumPackageName is string || !('premiumPackageName' in data));
+    }
+
+    // --- Operations ---
+    match /operations/{opId} {
+      allow list: if isVerified() && resource.data.createdBy == request.auth.uid;
+      allow get: if isVerified() && isOwner(existing());
+      allow create: if isVerified() && isValidOperation(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isVerified() && isOwner(existing()) && isValidOperation(incoming())
+                    && incoming().createdBy == existing().createdBy;
+      allow delete: if isVerified() && isOwner(existing());
+    }
+
+    function isValidOperation(data) {
+      return data.patientName is string && data.patientName.size() <= 100
+        && data.operationType is string && data.operationType.size() <= 100
+        && data.operationDate is string // date-time format check via size/regex
+        && data.packagePrice is number && data.packagePrice >= 0
+        && (data.notes is string && data.notes.size() <= 2000 || !('notes' in data))
+        && (data.patientAge is number || !('patientAge' in data));
+    }
+
+    // --- Expense Categories ---
+    match /expenseCategories/{catId} {
+      allow list: if isVerified() && resource.data.createdBy == request.auth.uid;
+      allow get: if isVerified() && isOwner(existing());
+      allow create: if isVerified() && incoming().name is string && incoming().name.size() > 0 && incoming().createdBy == request.auth.uid;
+      allow update: if isVerified() && isOwner(existing()) && incoming().name is string && incoming().createdBy == existing().createdBy;
+      allow delete: if isVerified() && isOwner(existing());
+    }
+
+    // --- Expenses ---
+    match /expenses/{expId} {
+      allow list: if isVerified() && resource.data.createdBy == request.auth.uid;
+      allow get: if isVerified() && isOwner(existing());
+      allow create: if isVerified() && isValidExpense(incoming()) && incoming().createdBy == request.auth.uid;
+      allow update: if isVerified() && isOwner(existing()) && isValidExpense(incoming())
+                    && incoming().createdBy == existing().createdBy;
+      allow delete: if isVerified() && isOwner(existing());
+    }
+
+    function isValidExpense(data) {
+      return data.title is string && data.title.size() <= 200
+        && data.amount is number && data.amount >= 0
+        && data.categoryId is string
+        && data.date is string;
+    }
+  }
+}

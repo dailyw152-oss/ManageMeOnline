@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "Setting": {
+      "title": "Application Setting",
+      "description": "Global application settings like package prices.",
+      "type": "object",
+      "properties": {
+        "basicPackageName": { "type": "string" },
+        "basicPackagePrice": { "type": "number" },
+        "standardPackageName": { "type": "string" },
+        "standardPackagePrice": { "type": "number" },
+        "premiumPackageName": { "type": "string" },
+        "premiumPackagePrice": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["basicPackagePrice", "standardPackagePrice", "premiumPackagePrice"]
+    },
+    "Operation": {
+      "title": "ENT Operation",
+      "description": "Details of a scheduled ENT operation.",
+      "type": "object",
+      "properties": {
+        "patientName": { "type": "string" },
+        "patientAge": { "type": "number" },
+        "operationType": { "type": "string" },
+        "operationDate": { "type": "string", "format": "date-time" },
+        "contactNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "packageType": { "type": "string", "enum": ["basic", "standard", "premium"] },
+        "packagePrice": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["patientName", "operationType", "operationDate", "packagePrice"]
+    },
+    "ExpenseCategory": {
+      "title": "Expense Category",
+      "description": "A group for organizing expenses.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "Expense": {
+      "title": "Financial Expense",
+      "description": "An individual expense entry.",
+      "type": "object",
+      "properties": {
+        "categoryId": { "type": "string" },
+        "title": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["categoryId", "title", "amount", "date"]
+    }
+  },
+  "firestore": {
+    "settings/global": {
+      "schema": "Setting",
+      "description": "Global settings for prices and configurations."
+    },
+    "operations": {
+      "schema": "Operation",
+      "description": "Collection of ENT operations."
+    },
+    "expenseCategories": {
+      "schema": "ExpenseCategory",
+      "description": "Collection of expense categories."
+    },
+    "expenses": {
+      "schema": "Expense",
+      "description": "Collection of all expenses across categories."
+    }
+  }
+}
